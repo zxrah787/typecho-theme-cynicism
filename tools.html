@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在线工具箱 — CYNICISM LAB</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<style>
+:root {
+  --e-out: cubic-bezier(.22, 1, .36, 1);
+  --t1: .18s; --t2: .42s; --leave: .6s;
+  --bg: #0C0C0B; --fg: #EDEBE6; --muted: #9A968E;
+  --line: rgba(237, 235, 230, .11);
+  --accent: #FF4F1F; --ink: #0C0C0B;
+  --card: #141412; --card2: #1C1C19;
+  --f-sans: 'Geist', 'Noto Sans SC', system-ui, sans-serif;
+  --f-cn: 'Noto Sans SC', 'Geist', sans-serif;
+  --f-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+  --pad: clamp(20px, 4vw, 56px);
+}
+@view-transition { navigation: auto; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--fg); font-family: var(--f-sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; min-height: 100vh; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; background: none; border: 0; }
+button { cursor: pointer; }
+::selection { background: var(--accent); color: var(--ink); }
+:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.muted { color: var(--muted); }
+.wrap { padding: 0 var(--pad); max-width: 1360px; margin: 0 auto; }
+
+/* Nav */
+.nav {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px var(--pad); background: rgba(12, 12, 11, .9); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 14px; }
+.brand i { width: 8px; height: 8px; background: var(--accent); display: block; }
+.nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab-btn {
+  display: inline-flex; align-items: center;
+  height: 32px; padding: 0 14px; border-radius: 99px; font-size: 13px; color: var(--muted);
+  border: 1px solid transparent; transition: all var(--t2) var(--e-out);
+}
+.tab-btn:hover { color: var(--fg); border-color: var(--line); }
+.tab-btn.on { background: var(--accent); color: var(--ink); font-weight: 500; }
+
+/* Serial Terminal */
+.serial-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: start; }
+.term-log {
+  height: 380px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
+  padding: 16px; font-family: var(--f-mono); font-size: 12.5px; line-height: 1.7;
+}
+.log-row { display: flex; gap: 10px; margin-bottom: 6px; align-items: flex-start; }
+.log-time { color: var(--muted); flex: none; font-size: 11px; margin-top: 2px; }
+.log-body { flex: 1; word-break: break-all; }
+.log-info { color: var(--muted); }
+.log-err { color: var(--accent); }
+.log-send { color: var(--fg); }
+.log-recv { color: #C9D1D9; }
+.s-badge {
+  display: inline-block; padding: 0 6px; margin-right: 6px; font-size: 10px;
+  border: 1px solid rgba(255, 79, 31, .45); color: var(--accent); background: rgba(255, 79, 31, .1);
+}
+.s-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #444; margin-right: 6px; vertical-align: 1px; }
+.s-dot.on { background: var(--accent); }
+.pill:disabled { opacity: .35; cursor: not-allowed; }
+.pill.is-active { background: var(--accent); color: var(--ink); }
+@media (max-width: 900px) { .serial-grid { grid-template-columns: 1fr; } }
+.nav-logo img { height: 28px; width: auto; filter: invert(1) brightness(1.05); opacity: .88; display: block; }
+
+/* Header */
+.head { padding: 48px 0 32px; border-bottom: 1px solid var(--line); margin-bottom: 32px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px; }
+.head h1 { font-family: var(--f-cn); font-weight: 700; font-size: clamp(30px, 4.4vw, 56px); line-height: 1.08; letter-spacing: -.035em; margin-top: 10px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px;
+  border-radius: 99px; background: var(--fg); color: var(--bg); font-size: 13px; font-weight: 500;
+  transition: background-color var(--leave) var(--e-out), color var(--leave) var(--e-out);
+}
+.pill:hover { background: var(--accent); color: var(--ink); transition-duration: var(--t1); }
+.pill.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.pill.ghost:hover { background: var(--fg); color: var(--bg); }
+.pill.accent { background: var(--accent); color: var(--ink); }
+.pill.accent:hover { background: var(--fg); color: var(--bg); }
+
+/* Panels */
+.panel { display: none; padding-bottom: 80px; }
+.panel.on { display: block; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.box { background: var(--card); border: 1px solid var(--line); padding: 24px; }
+.box-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.box-title h2 { font-family: var(--f-cn); font-weight: 500; font-size: 18px; letter-spacing: -.015em; }
+
+/* Form controls */
+.field { margin-bottom: 14px; }
+.field label { display: block; margin-bottom: 6px; color: var(--muted); }
+.input, select.input, textarea.input {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); padding: 10px 12px;
+  font-size: 13.5px; color: var(--fg); outline: none; transition: border-color var(--t1);
+}
+.input:focus { border-color: var(--accent); }
+textarea.input { font-family: var(--f-mono); line-height: 1.65; resize: vertical; min-height: 140px; }
+.row-ctrl { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* Dropzone */
+.drop {
+  border: 1px dashed rgba(237, 235, 230, .24); background: var(--bg);
+  padding: 36px 20px; text-align: center; cursor: pointer; transition: border-color var(--t2), background-color var(--t2);
+}
+.drop:hover, .drop.drag { border-color: var(--accent); background: rgba(255, 79, 31, .06); }
+.drop b { display: block; font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+.img-prev { margin-top: 16px; display: none; gap: 16px; align-items: center; background: var(--bg); border: 1px solid var(--line); padding: 14px; }
+.img-prev.show { display: flex; }
+.img-prev img { width: 88px; height: 88px; object-fit: contain; background: #000; border: 1px solid var(--line); flex: none; }
+.img-meta { flex: 1; min-width: 0; }
+.img-meta .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+.badge-save { display: inline-block; padding: 2px 8px; background: var(--accent); color: var(--ink); font-family: var(--f-mono); font-size: 11px; font-weight: 500; }
+
+/* CRC & Protocol Cards */
+.crc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.crc-item {
+  background: var(--bg); border: 1px solid var(--line); padding: 14px; cursor: pointer;
+  transition: border-color var(--t1), background-color var(--t1);
+}
+.crc-item:hover { border-color: var(--accent); background: rgba(255, 79, 31, .06); }
+.crc-item b { display: block; font-family: var(--f-mono); font-size: 16px; font-weight: 500; margin-top: 6px; color: var(--fg); word-break: break-all; }
+
+/* Bitwise 16-bit */
+.bits { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; margin: 14px 0; }
+.bit {
+  background: var(--bg); border: 1px solid var(--line); padding: 10px 0; text-align: center;
+  font-family: var(--f-mono); transition: background-color var(--t1), color var(--t1), border-color var(--t1);
+}
+.bit small { display: block; font-size: 9px; color: var(--muted); margin-bottom: 4px; }
+.bit span { font-size: 13px; font-weight: 500; }
+.bit.on { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.bit.on small { color: rgba(12, 12, 11, .7); }
+
+/* QR Preview */
+.qr-stage {
+  display: grid; place-items: center; min-height: 300px; background: var(--bg); border: 1px solid var(--line); padding: 24px;
+}
+.qr-stage svg { width: 240px; height: 240px; display: block; }
+.swatches { display: flex; gap: 8px; }
+.sw { height: 30px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.sw.on { border-color: var(--accent); color: var(--fg); }
+
+.toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 99;
+  background: var(--accent); color: var(--ink); padding: 10px 16px; border-radius: 99px;
+  font-size: 13px; font-weight: 500; opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity .25s var(--e-out), transform .25s var(--e-out);
+}
+.toast.show { opacity: 1; transform: none; }
+
+@media (max-width: 900px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  .crc-grid { grid-template-columns: repeat(2, 1fr); }
+  .bits { grid-template-columns: repeat(8, 1fr); }
+  .nav-logo { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="/"><i></i>CYNICISM / LAB</a>
+  <nav class="nav-tabs" role="tablist">
+    <button class="tab-btn on" data-tab="serial" type="button">01 串口助手</button>
+    <button class="tab-btn" data-tab="convert" type="button">02 文件转换</button>
+    <button class="tab-btn" data-tab="protocol" type="button">03 报文与 CRC</button>
+    <button class="tab-btn" data-tab="qrcode" type="button">04 二维码工坊</button>
+  </nav>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button class="tab-btn mono" id="langBtn" type="button" style="border:1px solid var(--line);height:26px;padding:0 10px;font-size:11px;">EN</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="head">
+    <div>
+      <span class="mono muted" id="headTag">WEBSERIAL · WEBSOCKET TERMINAL</span>
+      <h1 id="headTitle">浏览器硬件通信终端（串口助手）</h1>
+    </div>
+    <a class="pill ghost" id="backHome" href="/">← 返回首页</a>
+  </div>
+
+  <!-- =======================================================
+       TOOL 0: 浏览器硬件通信终端（WebSocket + WebSerial）
+       ======================================================= -->
+  <section class="panel on" id="panel-serial">
+    <div class="serial-grid">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="box">
+          <div class="box-title">
+            <div class="row-ctrl">
+              <h2>终端日志</h2>
+              <span class="mono muted"><i class="s-dot" id="indWs"></i>WS</span>
+              <span class="mono muted"><i class="s-dot" id="indSerial"></i>SERIAL</span>
+            </div>
+            <div class="row-ctrl">
+              <select class="input" id="recvEnc" style="width:auto;padding:5px 10px;font-size:12px;">
+                <option value="UTF-8">UTF-8</option>
+                <option value="GBK">GBK</option>
+                <option value="ASCII">ASCII</option>
+                <option value="Base64">Base64</option>
+                <option value="HEX">HEX</option>
+              </select>
+              <button class="mono" id="clearLog" type="button" style="color:var(--muted);">CLEAR</button>
+            </div>
+          </div>
+          <div class="term-log" id="wsLog">
+            <div class="log-row"><span class="log-time">[SYSTEM]</span><div class="log-body log-info">控制台已就绪。支持 WebSocket 云端透传与浏览器本地 WebSerial 串口直连。</div></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-title">
+            <h2>数据发送</h2>
+            <select class="input" id="sendEnc" style="width:auto;padding:5px 10px;font-size:12px;">
+              <option value="UTF-8">文本 (UTF-8)</option>
+              <option value="ASCII">文本 (ASCII)</option>
+              <option value="Base64">Base64</option>
+              <option value="HEX">十六进制 (HEX)</option>
+            </select>
+          </div>
+          <textarea class="input" id="wsInput" style="min-height:92px;" placeholder="键入要发送的数据... 连接状态下将广播给所有连通设备"></textarea>
+          <div class="row-ctrl" style="margin-top:12px;justify-content:flex-end;">
+            <button class="pill" id="wsSendBtn" type="button" disabled>SEND DATA</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="box">
+          <div class="box-title"><h2>网络连接</h2><span class="mono muted">WSS / WS</span></div>
+          <div class="field">
+            <label class="mono">WebSocket 地址</label>
+            <input class="input" id="wsUrl" value="ws://localhost:8080" placeholder="ws://host:port">
+          </div>
+          <button class="pill ghost" id="wsConnectBtn" type="button" style="width:100%;justify-content:center;">CONNECT</button>
+        </div>
+
+        <div class="box">
+          <div class="box-title">
+            <h2>本地串口</h2>
+            <button class="pill ghost" id="hwScanBtn" type="button" style="height:26px;padding:0 12px;font-size:11px;">SCAN</button>
+          </div>
+          <div class="field">
+            <label class="mono">串口设备</label>
+            <select class="input" id="hwPort"><option value="">点击 SCAN 扫描设备</option></select>
+          </div>
+          <div class="field">
+            <label class="mono">波特率 (BAUD RATE)</label>
+            <select class="input" id="hwBaud">
+              <option value="300">300</option><option value="1200">1200</option><option value="2400">2400</option>
+              <option value="4800">4800</option><option value="9600">9600</option><option value="14400">14400</option>
+              <option value="19200">19200</option><option value="38400">38400</option><option value="57600">57600</option>
+              <option value="74880">74880</option><option value="115200" selected>115200</option><option value="230400">230400</option>
+              <option value="460800">460800</option><option value="921600">921600</option><option value="1000000">1000000</option>
+              <option value="1500000">1500000</option><option value="2000000">2000000</option>
+            </select>
+          </div>
+          <button class="pill ghost" id="hwOpenBtn" type="button" style="width:100%;justify-content:center;">OPEN PORT</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       TOOL 1: 文件转换与压缩（图片 + 数据格式互转）
+       ======================================================= -->
+  <section class="panel" id="panel-convert">
+    <div class="grid-2">
+      <div class="box">
+        <div class="box-title">
+          <h2>图片格式转换与压缩</h2>
+          <span class="mono muted">PNG · JPG · WEBP</span>
+        </div>
+        <div class="drop" id="imgDrop">
+          <input type="file" id="imgFile" accept="image/*" hidden>
+          <b>拖拽图片到这里，或点击选择文件</b>
+          <span class="mono muted">100% 浏览器本地 Canvas 转换，不上传服务器</span>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;gap:12px;">
+          <div class="field">
+            <label class="mono">目标格式</label>
+            <select class="input" id="imgFmt">
+              <option value="image/webp">WebP（推荐 · 体积最小）</option>
+              <option value="image/jpeg">JPEG（兼容最好）</option>
+              <option value="image/png">PNG（无损透明）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="mono">最大宽度</label>
+            <select class="input" id="imgMaxW">
+              <option value="0">保持原尺寸</option>
+              <option value="1920">1920 px</option>
+              <option value="1280">1280 px</option>
+              <option value="800">800 px</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="mono">压缩质量：<span id="imgQVal">82%</span></label>
+          <input type="range" id="imgQ" min="10" max="100" value="82" style="width:100%;accent-color:var(--accent);">
+        </div>
+
+        <div class="img-prev" id="imgPrev">
+          <img id="imgThumb" alt="预览">
+          <div class="img-meta">
+            <div class="name" id="imgName">—</div>
+            <div class="mono muted" id="imgStat">—</div>
+            <div style="margin-top:10px;display:flex;gap:10px;align-items:center;">
+              <a class="pill accent" id="imgDl" download>下载转换结果 ↓</a>
+              <span class="badge-save" id="imgSave">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <h2>数据格式互转</h2>
+          <span class="mono muted">JSON · CSV · BASE64</span>
+        </div>
+        <div class="field">
+          <label class="mono">输入内容</label>
+          <textarea class="input" id="dataIn" placeholder='例如：[{"device":"esp32-01","temp":24.6},{"device":"esp32-02","temp":25.1}]'></textarea>
+        </div>
+        <div class="row-ctrl" style="margin-bottom:14px;">
+          <button class="pill ghost" type="button" data-op="json-fmt">JSON 美化</button>
+          <button class="pill ghost" type="button" data-op="json-min">JSON 压缩</button>
+          <button class="pill ghost" type="button" data-op="json-csv">JSON → CSV</button>
+          <button class="pill ghost" type="button" data-op="csv-json">CSV → JSON</button>
+          <button class="pill ghost" type="button" data-op="b64-enc">→ Base64</button>
+          <button class="pill ghost" type="button" data-op="b64-dec">Base64 →</button>
+        </div>
+        <div class="field">
+          <label class="mono" style="display:flex;justify-content:space-between;">
+            <span>输出结果</span>
+            <button type="button" id="copyDataOut" class="mono" style="color:var(--accent);">复制结果</button>
+          </label>
+          <textarea class="input" id="dataOut" readonly placeholder="转换结果将显示在这里..."></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       TOOL 2: 物联网报文与 CRC 校验台
+       ======================================================= -->
+  <section class="panel" id="panel-protocol">
+    <div class="grid-2">
+      <div class="box">
+        <div class="box-title">
+          <h2>HEX / UTF-8 报文与校验和</h2>
+          <span class="mono muted" id="byteCount">6 BYTES</span>
+        </div>
+        <div class="field">
+          <label class="mono">HEX 字节流（空格或逗号分隔）</label>
+          <textarea class="input" id="hexIn" style="min-height:92px;">01 03 00 00 00 02</textarea>
+        </div>
+        <div class="field">
+          <label class="mono">ASCII / UTF-8 文本（双向同步）</label>
+          <textarea class="input" id="txtIn" style="min-height:76px;" placeholder="输入文本自动转 HEX..."></textarea>
+        </div>
+
+        <div class="crc-grid" id="crcGrid">
+          <div class="crc-item" data-copy><span class="mono muted">CRC-16/MODBUS (LE)</span><b id="cModbusLE">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">CRC-16/MODBUS (BE)</span><b id="cModbusBE">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">CRC-16/CCITT</span><b id="cCcitt">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">CRC-8/MAXIM</span><b id="cCrc8">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">CRC-32</span><b id="cCrc32">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">XOR / SUM8</span><b id="cXorSum">—</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <h2>IEEE-754 数值解码 &amp; 16-bit 位域</h2>
+          <span class="mono muted">BIG / LITTLE ENDIAN</span>
+        </div>
+        <div class="field">
+          <label class="mono">输入 2 或 4 字节 HEX（如 41 C8 00 00 = 25.0）</label>
+          <input class="input" id="numHex" value="41 C8 00 00" style="font-family:var(--f-mono);">
+        </div>
+        <div class="crc-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:24px;">
+          <div class="crc-item" data-copy><span class="mono muted">FLOAT32 (BE)</span><b id="nF32BE">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">FLOAT32 (LE)</span><b id="nF32LE">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">INT32 / UINT32 (BE)</span><b id="nI32BE">—</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">INT16 / UINT16 (BE)</span><b id="nI16BE">—</b></div>
+        </div>
+
+        <div class="box-title" style="margin-bottom:10px;">
+          <h2 style="font-size:15px;">16-bit 寄存器位域点击器</h2>
+          <button class="mono" id="clearBits" type="button" style="color:var(--accent);">清零</button>
+        </div>
+        <div class="bits" id="bits"></div>
+        <div class="crc-grid" style="grid-template-columns:repeat(3,1fr);">
+          <div class="crc-item" data-copy><span class="mono muted">HEX</span><b id="bHex">0x0000</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">DEC</span><b id="bDec">0</b></div>
+          <div class="crc-item" data-copy><span class="mono muted">BIN</span><b id="bBin" style="font-size:12px;">0000000000000000</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================
+       TOOL 3: 二维码与 Wi-Fi 配网工坊
+       ======================================================= -->
+  <section class="panel" id="panel-qrcode">
+    <div class="grid-2">
+      <div class="box">
+        <div class="box-title">
+          <h2>生成配置</h2>
+          <div class="swatches">
+            <button class="sw on" type="button" data-qmode="text">文本 / 网址</button>
+            <button class="sw" type="button" data-qmode="wifi">Wi-Fi 配网</button>
+          </div>
+        </div>
+
+        <div id="qrTextWrap">
+          <div class="field">
+            <label class="mono">文本或 URL</label>
+            <textarea class="input" id="qrText" style="min-height:110px;">https://example.com/</textarea>
+          </div>
+        </div>
+
+        <div id="qrWifiWrap" style="display:none;">
+          <div class="field"><label class="mono">Wi-Fi 名称 (SSID)</label><input class="input" id="wfSsid" placeholder="My_IoT_AP"></div>
+          <div class="field"><label class="mono">密码</label><input class="input" id="wfPass" placeholder="输入 Wi-Fi 密码"></div>
+          <div class="field">
+            <label class="mono">加密方式</label>
+            <select class="input" id="wfAuth">
+              <option value="WPA">WPA / WPA2 / WPA3</option>
+              <option value="WEP">WEP</option>
+              <option value="nopass">无密码（开放热点）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:12px;margin-top:12px;">
+          <div class="field">
+            <label class="mono">配色风格</label>
+            <select class="input" id="qrTheme">
+              <option value="#0C0C0B|#EDEBE6">极简纸白（适合打印贴纸）</option>
+              <option value="#FF4F1F|#0C0C0B">信号橙暗底</option>
+              <option value="#EDEBE6|#0C0C0B">纯白暗底</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="mono">容错等级</label>
+            <select class="input" id="qrEcc">
+              <option value="M">M (15% 推荐)</option>
+              <option value="L">L (7% 最简)</option>
+              <option value="Q">Q (25%)</option>
+              <option value="H">H (30% 高容错)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <h2>实时预览</h2>
+          <span class="mono muted" id="qrLen">—</span>
+        </div>
+        <div class="qr-stage" id="qrStage"></div>
+        <div class="row-ctrl" style="margin-top:16px;justify-content:flex-end;">
+          <button class="pill ghost" type="button" id="dlQrSvg">导出 SVG 矢量</button>
+          <button class="pill accent" type="button" id="dlQrPng">导出 1024px PNG ↓</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script src="assets/vendor/qrcode.min.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const toastEl = $('#toast');
+  let toastTimer = null;
+  const toast = (msg) => {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  };
+
+  /* ---------- Tabs, Hash Routing & ZH/EN i18n ---------- */
+  const readCookie = (k) => (document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')) || [])[1];
+  let curLang = new URLSearchParams(location.search).get('lang') || readCookie('cyn_lang') || readCookie('cyn_lang_auto') || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+  if (curLang !== 'en') curLang = 'zh';
+
+  const META_I18N = {
+    zh: {
+      serial:   ['WEBSERIAL · WEBSOCKET TERMINAL', '浏览器硬件通信终端（串口助手）'],
+      convert:  ['LOCAL-FIRST · ZERO UPLOAD', '本地文件转换与压缩助手'],
+      protocol: ['IOT DEBUGGER · MODBUS / IEEE-754', '物联网报文与 CRC 校验台'],
+      qrcode:   ['VECTOR SVG · WIFI PROVISIONING', '二维码与 Wi-Fi 配网工坊'],
+      tabs:     { serial: '01 串口助手', convert: '02 文件转换', protocol: '03 报文与 CRC', qrcode: '04 二维码工坊' },
+      back:     '← 返回首页',
+      toggle:   'EN',
+    },
+    en: {
+      serial:   ['WEBSERIAL · WEBSOCKET TERMINAL', 'Browser Hardware Console (Serial)'],
+      convert:  ['LOCAL-FIRST · ZERO UPLOAD', 'Local File Converter & Compressor'],
+      protocol: ['IOT DEBUGGER · MODBUS / IEEE-754', 'IoT Packet & CRC Debugger'],
+      qrcode:   ['VECTOR SVG · WIFI PROVISIONING', 'QR Code & Wi-Fi Provisioning'],
+      tabs:     { serial: '01 Serial', convert: '02 Converter', protocol: '03 CRC & Hex', qrcode: '04 QR Studio' },
+      back:     '← Back Home',
+      toggle:   '中文',
+    },
+  };
+  let curTab = 'serial';
+  const UI_STR = {
+    '终端日志': 'Terminal Log', '数据发送': 'Send Data', '网络连接': 'WebSocket', 'WebSocket 地址': 'WebSocket URL',
+    '本地串口': 'Local Serial', '串口设备': 'Serial Port', '波特率 (BAUD RATE)': 'Baud Rate',
+    '图片格式转换与压缩': 'Image Converter & Compressor', '拖拽图片到这里，或点击选择文件': 'Drop an image here, or click to select',
+    '100% 浏览器本地 Canvas 转换，不上传服务器': '100% local Canvas conversion — zero server upload',
+    '目标格式': 'Target Format', '最大宽度': 'Max Width', '下载转换结果 ↓': 'Download Converted ↓',
+    '数据格式互转': 'Data Format Converter', '输入内容': 'Input', '输出结果': 'Output', '复制结果': 'Copy',
+    'JSON 美化': 'Format JSON', 'JSON 压缩': 'Minify JSON',
+    'HEX / UTF-8 报文与校验和': 'HEX / UTF-8 Packet & Checksums', 'HEX 字节流（空格或逗号分隔）': 'HEX Bytes (space or comma separated)',
+    'ASCII / UTF-8 文本（双向同步）': 'ASCII / UTF-8 Text (2-way sync)', 'IEEE-754 数值解码 & 16-bit 位域': 'IEEE-754 Decoder & 16-bit Bitfield',
+    '输入 2 或 4 字节 HEX（如 41 C8 00 00 = 25.0）': 'Enter 2 or 4 HEX bytes (e.g. 41 C8 00 00 = 25.0)',
+    '16-bit 寄存器位域点击器': '16-bit Register Bitfield', '清零': 'Reset',
+    '生成配置': 'Configuration', '文本 / 网址': 'Text / URL', 'Wi-Fi 配网': 'Wi-Fi Setup',
+    '文本或 URL': 'Text or URL', 'Wi-Fi 名称 (SSID)': 'Wi-Fi Name (SSID)', '密码': 'Password',
+    '加密方式': 'Security', '配色风格': 'Color Theme', '容错等级': 'Error Correction',
+    '实时预览': 'Live Preview', '导出 SVG 矢量': 'Export SVG', '导出 1024px PNG ↓': 'Export 1024px PNG ↓',
+    '文本 (UTF-8)': 'Text (UTF-8)', '文本 (ASCII)': 'Text (ASCII)', '十六进制 (HEX)': 'Hex (HEX)',
+    '点击 SCAN 扫描设备': 'Click SCAN to pair a device',
+    'WebP（推荐 · 体积最小）': 'WebP (Recommended · Smallest)', 'JPEG（兼容最好）': 'JPEG (Best Compatibility)', 'PNG（无损透明）': 'PNG (Lossless)',
+    '保持原尺寸': 'Original Size', '无密码（开放热点）': 'No Password (Open)',
+    '极简纸白（适合打印贴纸）': 'Paper White (Print-ready)', '信号橙暗底': 'Signal Orange on Dark', '纯白暗底': 'White on Dark',
+    'M (15% 推荐)': 'M (15% Recommended)', 'L (7% 最简)': 'L (7% Minimal)', 'H (30% 高容错)': 'H (30% High)',
+    '控制台已就绪。支持 WebSocket 云端透传与浏览器本地 WebSerial 串口直连。': 'Console ready. Supports WebSocket relay and local WebSerial ports.'
+  };
+  const PH_STR = {
+    '键入要发送的数据... 连接状态下将广播给所有连通设备': 'Type payload to send... Broadcasts to all connected channels',
+    '转换结果将显示在这里...': 'Converted output will appear here...',
+    '输入文本自动转 HEX...': 'Type text to convert to HEX...',
+    '输入 Wi-Fi 密码': 'Enter Wi-Fi password'
+  };
+  const uiNodes = [];
+  $$('h2, label, button, option, .drop b, .drop span, #imgDl, #wsLog .log-info').forEach(el => {
+    if (el.children.length === 0) {
+      const t = el.textContent.trim();
+      if (UI_STR[t]) uiNodes.push({ el, zh: t, en: UI_STR[t] });
+    }
+  });
+  const phNodes = [];
+  $$('input[placeholder], textarea[placeholder]').forEach(el => {
+    const p = el.getAttribute('placeholder')?.trim();
+    if (p && PH_STR[p]) phNodes.push({ el, zh: p, en: PH_STR[p] });
+  });
+  const applyLang = (lang) => {
+    curLang = lang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = curLang === 'en' ? 'en' : 'zh-CN';
+    const m = META_I18N[curLang];
+    $$('.tab-btn[data-tab]').forEach(b => { b.textContent = m.tabs[b.dataset.tab]; });
+    $('#backHome').textContent = m.back;
+    $('#langBtn').textContent = m.toggle;
+    $('#headTag').textContent = m[curTab][0];
+    $('#headTitle').textContent = m[curTab][1];
+    uiNodes.forEach(n => { n.el.textContent = curLang === 'en' ? n.en : n.zh; });
+    phNodes.forEach(n => { n.el.placeholder = curLang === 'en' ? n.en : n.zh; });
+  };
+  $('#langBtn').addEventListener('click', () => {
+    const next = curLang === 'en' ? 'zh' : 'en';
+    document.cookie = `cyn_lang=${next}; path=/; max-age=2592000`;
+    applyLang(next);
+  });
+
+  const activate = (tab) => {
+    if (!META_I18N.zh[tab]) tab = 'serial';
+    curTab = tab;
+    $$('.tab-btn[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    $$('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + tab));
+    applyLang(curLang);
+    if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+    if (tab === 'qrcode') renderQR();
+  };
+  $$('.tab-btn[data-tab]').forEach(b => b.addEventListener('click', () => activate(b.dataset.tab)));
+  addEventListener('hashchange', () => activate(location.hash.slice(1)));
+
+  /* =========================================================
+     TOOL 0: WebSocket + WebSerial Hardware Console
+     ========================================================= */
+  const wsLog = $('#wsLog'), wsInput = $('#wsInput'), wsSendBtn = $('#wsSendBtn');
+  const recvEnc = $('#recvEnc'), sendEnc = $('#sendEnc'), indWs = $('#indWs'), indSerial = $('#indSerial');
+  const wsUrl = $('#wsUrl'), wsConnectBtn = $('#wsConnectBtn');
+  const hwPort = $('#hwPort'), hwScanBtn = $('#hwScanBtn'), hwOpenBtn = $('#hwOpenBtn'), hwBaud = $('#hwBaud');
+  let ws = null, isWS = false, serialPort = null, serialReader = null, isSerial = false, ports = [];
+  const recvBufs = []; let autoScroll = true;
+
+  wsLog.addEventListener('scroll', () => { autoScroll = wsLog.scrollHeight - wsLog.scrollTop - wsLog.clientHeight < 12; });
+  const nowStr = () => { const d = new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}.${String(d.getMilliseconds()).padStart(3,'0')}`; };
+  const buf2hex = (b) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+  const hex2buf = (s) => { const h = s.match(/[\da-fA-F]{2}/g) || []; return new Uint8Array(h.map(x => parseInt(x, 16))); };
+  const fmtBytesData = (data, enc) => {
+    if (data instanceof Uint8Array) {
+      if (enc === 'HEX') return buf2hex(data.buffer);
+      if (enc === 'Base64') { let s = ''; for (let i = 0; i < data.length; i++) s += String.fromCharCode(data[i]); return btoa(s); }
+      if (enc === 'ASCII') { let s = ''; for (const c of data) s += ((c >= 32 && c <= 126) || c === 10 || c === 13) ? String.fromCharCode(c) : '.'; return s; }
+      try { return new TextDecoder(enc.toLowerCase(), { fatal: false }).decode(data); } catch (_) { return '[Decode Error]'; }
+    }
+    return String(data);
+  };
+  const addLog = (type, content, raw = null, src = 'SYS') => {
+    const row = document.createElement('div'); row.className = 'log-row';
+    const ts = document.createElement('span'); ts.className = 'log-time'; ts.textContent = `[${nowStr()}]`;
+    const body = document.createElement('div'); body.className = 'log-body';
+    if (type === 'INFO' || type === 'ERR') {
+      body.classList.add(type === 'INFO' ? 'log-info' : 'log-err'); body.textContent = content;
+    } else if (type === 'RECV') {
+      body.classList.add('log-recv'); row.dataset.type = 'RECV';
+      if (src === 'WS' || src === 'SERIAL') {
+        const b = document.createElement('span'); b.className = 's-badge'; b.textContent = src === 'WS' ? 'WS' : 'COM'; body.appendChild(b);
+      }
+      const span = document.createElement('span'); span.className = 'recv-node';
+      if (raw !== null) { row.dataset.idx = recvBufs.length; recvBufs.push(raw); span.textContent = fmtBytesData(raw, recvEnc.value); }
+      else span.textContent = content;
+      body.appendChild(span);
+    } else if (type === 'SEND') {
+      body.classList.add('log-send'); body.innerHTML = content;
+    }
+    row.append(ts, body); wsLog.appendChild(row);
+    if (autoScroll) wsLog.scrollTop = wsLog.scrollHeight;
+  };
+  const syncSendBtn = () => { const on = isWS || isSerial; wsSendBtn.disabled = !on; wsSendBtn.classList.toggle('is-active', on); };
+
+  recvEnc.addEventListener('change', () => {
+    wsLog.querySelectorAll('.log-row[data-type="RECV"]').forEach(r => {
+      const d = recvBufs[r.dataset.idx], n = r.querySelector('.recv-node');
+      if (d && n) n.textContent = fmtBytesData(d, recvEnc.value);
+    });
+  });
+  sendEnc.addEventListener('change', () => {
+    wsInput.placeholder = sendEnc.value === 'HEX' ? '输入 HEX 字符串，例如 01 03 00 00 00 02...' : '键入要发送的数据... 连接状态下将广播给所有连通设备';
+  });
+  $('#clearLog').addEventListener('click', () => { wsLog.innerHTML = ''; recvBufs.length = 0; addLog('INFO', '终端已清空。'); });
+
+  const syncWS = () => {
+    wsConnectBtn.textContent = isWS ? 'DISCONNECT' : 'CONNECT';
+    wsConnectBtn.classList.toggle('is-active', isWS);
+    wsUrl.disabled = isWS; indWs.classList.toggle('on', isWS); syncSendBtn();
+  };
+  wsConnectBtn.addEventListener('click', () => {
+    if (isWS) { ws && ws.close(); return; }
+    const url = wsUrl.value.trim(); if (!url) return addLog('ERR', '请输入 WebSocket 地址。');
+    addLog('INFO', `Connecting to ${url} ...`);
+    try {
+      ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { isWS = true; syncWS(); addLog('INFO', '网络通道已连接。'); };
+      ws.onclose = () => { isWS = false; syncWS(); addLog('INFO', '网络通道断开。'); ws = null; };
+      ws.onerror = () => { isWS = false; syncWS(); addLog('ERR', '网络连接失败。'); };
+      ws.onmessage = (e) => {
+        let d = e.data;
+        if (typeof d === 'string') d = new TextEncoder().encode(d);
+        else if (d instanceof ArrayBuffer) d = new Uint8Array(d);
+        else if (d instanceof Blob) { d.arrayBuffer().then(b => addLog('RECV', null, new Uint8Array(b), 'WS')); return; }
+        addLog('RECV', null, d, 'WS');
+      };
+    } catch (e) { addLog('ERR', e.message); }
+  });
+
+  const loadPorts = async () => {
+    if (!('serial' in navigator)) { hwPort.innerHTML = '<option value="">当前浏览器不支持 WebSerial</option>'; return; }
+    try {
+      ports = await navigator.serial.getPorts(); hwPort.innerHTML = '';
+      if (!ports.length) hwPort.innerHTML = '<option value="">点击 SCAN 获取设备</option>';
+      else ports.forEach((p, i) => { const info = p.getInfo(); hwPort.innerHTML += `<option value="${i}">USB Device ${i + 1}${info.usbVendorId ? ' (0x' + info.usbVendorId.toString(16) + ')' : ''}</option>`; });
+    } catch (_) {}
+  };
+  if ('serial' in navigator) loadPorts(); else addLog('ERR', '提示：当前浏览器不支持 WebSerial，请使用 Chrome/Edge 在 HTTPS 下访问。');
+  hwScanBtn.addEventListener('click', async () => { if (!('serial' in navigator)) return; try { await navigator.serial.requestPort(); loadPorts(); } catch (_) {} });
+
+  const syncSerial = () => {
+    hwOpenBtn.textContent = isSerial ? 'CLOSE PORT' : 'OPEN PORT';
+    hwOpenBtn.classList.toggle('is-active', isSerial);
+    hwPort.disabled = isSerial; hwBaud.disabled = isSerial; indSerial.classList.toggle('on', isSerial); syncSendBtn();
+  };
+  hwOpenBtn.addEventListener('click', async () => {
+    if (isSerial) {
+      isSerial = false;
+      if (serialReader) await serialReader.cancel();
+      if (serialPort) setTimeout(async () => { try { await serialPort.close(); } catch (_) {} }, 100);
+      addLog('INFO', '串口已关闭。'); syncSerial(); return;
+    }
+    const idx = hwPort.value; if (idx === '') return toast('请先点击 SCAN 授权设备');
+    serialPort = ports[idx]; const baud = parseInt(hwBaud.value, 10);
+    try {
+      await serialPort.open({ baudRate: baud }); isSerial = true; addLog('INFO', `串口已打开 (${baud})。`); syncSerial();
+      (async () => {
+        while (serialPort.readable && isSerial) {
+          serialReader = serialPort.readable.getReader();
+          try { while (true) { const { value, done } = await serialReader.read(); if (done) break; if (value) addLog('RECV', null, value, 'SERIAL'); } }
+          catch (_) { addLog('ERR', '串口通信异常中断。'); } finally { serialReader.releaseLock(); }
+        }
+      })();
+    } catch (e) { addLog('ERR', `打开串口失败：${e.message}`); isSerial = false; syncSerial(); }
+  });
+
+  wsSendBtn.addEventListener('click', async () => {
+    const txt = wsInput.value; if (!txt) return;
+    const enc = sendEnc.value; let pWS = null, pSer = null, disp = '';
+    if (enc === 'HEX') { const b = hex2buf(txt); if (!b.length) return addLog('ERR', '无效 HEX。'); pWS = b; pSer = b; disp = buf2hex(b.buffer); }
+    else if (enc === 'Base64') { try { const bin = atob(txt), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); pWS = b; pSer = b; disp = `[Base64] ${txt}`; } catch (_) { return addLog('ERR', '无效 Base64。'); } }
+    else if (enc === 'ASCII') { const b = new Uint8Array(txt.length); for (let i = 0; i < txt.length; i++) b[i] = txt.charCodeAt(i) & 0xFF; pWS = b; pSer = b; disp = txt; }
+    else { pWS = txt; pSer = new TextEncoder().encode(txt); disp = txt; }
+    let tags = '';
+    try {
+      if (isWS && ws) { ws.send(pWS); tags += '<span class="s-badge">WS</span>'; }
+      if (isSerial && serialPort && serialPort.writable) { const w = serialPort.writable.getWriter(); await w.write(pSer); w.releaseLock(); tags += '<span class="s-badge">COM</span>'; }
+      addLog('SEND', `${tags}${disp.replace(/</g, '&lt;')}`);
+    } catch (e) { addLog('ERR', `发送失败：${e.message}`); }
+  });
+
+  /* ---------- Click-to-copy ---------- */
+  document.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-copy]');
+    if (!item) return;
+    const val = item.querySelector('b')?.textContent?.trim();
+    if (!val || val === '—') return;
+    navigator.clipboard?.writeText(val).then(() => toast('已复制：' + val));
+  });
+
+  /* =========================================================
+     TOOL 1: Image Converter + Data Converter
+     ========================================================= */
+  let srcImg = null, srcFile = null, blobUrl = null;
+  const imgDrop = $('#imgDrop'), imgFile = $('#imgFile');
+  const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+
+  const convertImg = () => {
+    if (!srcImg || !srcFile) return;
+    const fmt = $('#imgFmt').value;
+    const q = +$('#imgQ').value / 100;
+    const maxW = +$('#imgMaxW').value;
+    let w = srcImg.naturalWidth, h = srcImg.naturalHeight;
+    if (maxW && w > maxW) { h = Math.round(h * (maxW / w)); w = maxW; }
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    if (fmt === 'image/jpeg') { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(srcImg, 0, 0, w, h);
+    cv.toBlob((blob) => {
+      if (!blob) return;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = URL.createObjectURL(blob);
+      const ext = fmt.split('/')[1].replace('jpeg', 'jpg');
+      const base = srcFile.name.replace(/\.[^.]+$/, '');
+      $('#imgThumb').src = blobUrl;
+      $('#imgName').textContent = `${base}.${ext} (${w}×${h})`;
+      $('#imgStat').textContent = `${fmtBytes(srcFile.size)} → ${fmtBytes(blob.size)}`;
+      const diff = ((blob.size - srcFile.size) / srcFile.size * 100).toFixed(1);
+      $('#imgSave').textContent = diff <= 0 ? `${diff}%` : `+${diff}%`;
+      const dl = $('#imgDl'); dl.href = blobUrl; dl.download = `${base}.${ext}`;
+      $('#imgPrev').classList.add('show');
+    }, fmt, q);
+  };
+
+  const loadFile = (file) => {
+    if (!file || !file.type.startsWith('image/')) return toast('请选择图片文件');
+    srcFile = file;
+    const img = new Image();
+    img.onload = () => { srcImg = img; convertImg(); };
+    img.src = URL.createObjectURL(file);
+  };
+  imgDrop.addEventListener('click', () => imgFile.click());
+  imgFile.addEventListener('change', (e) => loadFile(e.target.files[0]));
+  imgDrop.addEventListener('dragover', (e) => { e.preventDefault(); imgDrop.classList.add('drag'); });
+  imgDrop.addEventListener('dragleave', () => imgDrop.classList.remove('drag'));
+  imgDrop.addEventListener('drop', (e) => { e.preventDefault(); imgDrop.classList.remove('drag'); loadFile(e.dataTransfer.files[0]); });
+  $('#imgFmt').addEventListener('change', convertImg);
+  $('#imgMaxW').addEventListener('change', convertImg);
+  $('#imgQ').addEventListener('input', (e) => { $('#imgQVal').textContent = e.target.value + '%'; convertImg(); });
+
+  const parseCsv = (text) => {
+    const lines = text.trim().split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) throw new Error('至少需要表头和一行数据');
+    const heads = lines[0].split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+    return lines.slice(1).map(l => {
+      const cols = l.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+      const o = {}; heads.forEach((h, i) => { const v = cols[i] ?? ''; o[h] = (v !== '' && !isNaN(v)) ? Number(v) : v; });
+      return o;
+    });
+  };
+  $$('[data-op]').forEach(btn => btn.addEventListener('click', () => {
+    const src = $('#dataIn').value;
+    try {
+      let res = '';
+      switch (btn.dataset.op) {
+        case 'json-fmt': res = JSON.stringify(JSON.parse(src), null, 2); break;
+        case 'json-min': res = JSON.stringify(JSON.parse(src)); break;
+        case 'json-csv': {
+          const arr = JSON.parse(src);
+          if (!Array.isArray(arr) || !arr.length) throw new Error('需要非空 JSON 数组');
+          const keys = [...new Set(arr.flatMap(o => Object.keys(o)))];
+          res = [keys.join(','), ...arr.map(o => keys.map(k => JSON.stringify(o[k] ?? '')).join(','))].join('\n');
+          break;
+        }
+        case 'csv-json': res = JSON.stringify(parseCsv(src), null, 2); break;
+        case 'b64-enc': res = btoa(unescape(encodeURIComponent(src))); break;
+        case 'b64-dec': res = decodeURIComponent(escape(atob(src.trim()))); break;
+      }
+      $('#dataOut').value = res;
+    } catch (err) {
+      toast('转换失败：' + err.message);
+    }
+  }));
+  $('#copyDataOut').addEventListener('click', () => {
+    const v = $('#dataOut').value; if (!v) return;
+    navigator.clipboard?.writeText(v).then(() => toast('已复制输出结果'));
+  });
+
+  /* =========================================================
+     TOOL 2: Protocol / CRC / IEEE-754 / 16-bit Register
+     ========================================================= */
+  const parseHex = (s) => {
+    const clean = s.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
+    const out = [];
+    for (let i = 0; i + 1 < clean.length; i += 2) out.push(parseInt(clean.slice(i, i + 2), 16));
+    return new Uint8Array(out);
+  };
+  const h2 = (n, w = 2) => (n >>> 0).toString(16).toUpperCase().padStart(w, '0');
+
+  const crc16Modbus = (b) => {
+    let c = 0xFFFF;
+    for (const v of b) { c ^= v; for (let i = 0; i < 8; i++) c = (c & 1) ? ((c >>> 1) ^ 0xA001) : (c >>> 1); }
+    return c & 0xFFFF;
+  };
+  const crc16Ccitt = (b) => {
+    let c = 0xFFFF;
+    for (const v of b) { c ^= v << 8; for (let i = 0; i < 8; i++) c = (c & 0x8000) ? (((c << 1) ^ 0x1021) & 0xFFFF) : ((c << 1) & 0xFFFF); }
+    return c;
+  };
+  const crc8Maxim = (b) => {
+    let c = 0;
+    for (const v of b) { c ^= v; for (let i = 0; i < 8; i++) c = (c & 1) ? ((c >>> 1) ^ 0x8C) : (c >>> 1); }
+    return c & 0xFF;
+  };
+  const crc32 = (b) => {
+    let c = 0xFFFFFFFF;
+    for (const v of b) { c ^= v; for (let i = 0; i < 8; i++) c = (c & 1) ? ((c >>> 1) ^ 0xEDB88320) : (c >>> 1); }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  };
+
+  const updateCrc = (bytes) => {
+    $('#byteCount').textContent = `${bytes.length} BYTES`;
+    if (!bytes.length) return;
+    const m = crc16Modbus(bytes);
+    $('#cModbusLE').textContent = `${h2(m & 0xFF)} ${h2(m >> 8)}`;
+    $('#cModbusBE').textContent = `${h2(m >> 8)} ${h2(m & 0xFF)}`;
+    $('#cCcitt').textContent = '0x' + h2(crc16Ccitt(bytes), 4);
+    $('#cCrc8').textContent = '0x' + h2(crc8Maxim(bytes), 2);
+    $('#cCrc32').textContent = '0x' + h2(crc32(bytes), 8);
+    let xr = 0, sm = 0; for (const v of bytes) { xr ^= v; sm = (sm + v) & 0xFF; }
+    $('#cXorSum').textContent = `0x${h2(xr)} / 0x${h2(sm)}`;
+  };
+  const hexIn = $('#hexIn'), txtIn = $('#txtIn');
+  hexIn.addEventListener('input', () => {
+    const b = parseHex(hexIn.value); updateCrc(b);
+    try { txtIn.value = new TextDecoder().decode(b); } catch (_) {}
+  });
+  txtIn.addEventListener('input', () => {
+    const b = new TextEncoder().encode(txtIn.value);
+    hexIn.value = [...b].map(v => h2(v)).join(' ');
+    updateCrc(b);
+  });
+  updateCrc(parseHex(hexIn.value));
+
+  const updateNum = () => {
+    const b = parseHex($('#numHex').value);
+    const pad4 = new Uint8Array(4); pad4.set(b.slice(0, 4));
+    const dv = new DataView(pad4.buffer);
+    $('#nF32BE').textContent = b.length >= 4 ? Number(dv.getFloat32(0, false).toPrecision(6)) : '需 4 字节';
+    $('#nF32LE').textContent = b.length >= 4 ? Number(dv.getFloat32(0, true).toPrecision(6)) : '需 4 字节';
+    $('#nI32BE').textContent = b.length >= 4 ? `${dv.getInt32(0, false)} / ${dv.getUint32(0, false)}` : '需 4 字节';
+    $('#nI16BE').textContent = b.length >= 2 ? `${dv.getInt16(0, false)} / ${dv.getUint16(0, false)}` : '需 2 字节';
+  };
+  $('#numHex').addEventListener('input', updateNum); updateNum();
+
+  let bitVal = 0x00A5;
+  const bitsWrap = $('#bits');
+  const renderBits = () => {
+    bitsWrap.innerHTML = '';
+    for (let i = 15; i >= 0; i--) {
+      const on = (bitVal >> i) & 1;
+      const el = document.createElement('button');
+      el.type = 'button'; el.className = 'bit' + (on ? ' on' : '');
+      el.innerHTML = `<small>${i}</small><span>${on}</span>`;
+      el.addEventListener('click', () => { bitVal ^= (1 << i); renderBits(); });
+      bitsWrap.appendChild(el);
+    }
+    $('#bHex').textContent = '0x' + h2(bitVal, 4);
+    $('#bDec').textContent = String(bitVal);
+    $('#bBin').textContent = bitVal.toString(2).padStart(16, '0');
+  };
+  $('#clearBits').addEventListener('click', () => { bitVal = 0; renderBits(); });
+  renderBits();
+
+  /* =========================================================
+     TOOL 3: QR Code & Wi-Fi Provisioning
+     ========================================================= */
+  let qrMode = 'text', lastSvg = '';
+  const escWifi = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+  const getQrPayload = () => {
+    if (qrMode === 'text') return $('#qrText').value || location.origin + '/';
+    const s = escWifi($('#wfSsid').value || 'CYNICISM-AP');
+    const p = escWifi($('#wfPass').value || '');
+    const t = $('#wfAuth').value;
+    return `WIFI:T:${t};S:${s};P:${p};;`;
+  };
+  const renderQR = () => {
+    const stage = $('#qrStage');
+    if (typeof window.qrcode !== 'function') {
+      stage.innerHTML = '<span class="mono muted">二维码引擎加载中，请稍候刷新...</span>';
+      return;
+    }
+    const payload = getQrPayload();
+    $('#qrLen').textContent = `${payload.length} CHARS`;
+    const [fg, bg] = $('#qrTheme').value.split('|');
+    const qr = window.qrcode(0, $('#qrEcc').value);
+    qr.addData(payload); qr.make();
+    const n = qr.getModuleCount(), pad = 4, size = n + pad * 2;
+    let rects = `<rect width="${size}" height="${size}" fill="${bg}"/>`;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) rects += `<rect x="${c + pad}" y="${r + pad}" width="1" height="1" fill="${fg}"/>`;
+    }
+    lastSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">${rects}</svg>`;
+    stage.innerHTML = lastSvg;
+  };
+  $$('[data-qmode]').forEach(b => b.addEventListener('click', () => {
+    qrMode = b.dataset.qmode;
+    $$('[data-qmode]').forEach(x => x.classList.toggle('on', x === b));
+    $('#qrTextWrap').style.display = qrMode === 'text' ? '' : 'none';
+    $('#qrWifiWrap').style.display = qrMode === 'wifi' ? '' : 'none';
+    renderQR();
+  }));
+  ['#qrText', '#wfSsid', '#wfPass', '#wfAuth', '#qrTheme', '#qrEcc'].forEach(sel => {
+    $(sel).addEventListener('input', renderQR);
+    $(sel).addEventListener('change', renderQR);
+  });
+  $('#dlQrSvg').addEventListener('click', () => {
+    if (!lastSvg) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+    a.download = 'cynicism-qr.svg'; a.click();
+  });
+  $('#dlQrPng').addEventListener('click', () => {
+    if (!lastSvg) return;
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024;
+      cv.getContext('2d').drawImage(img, 0, 0, 1024, 1024);
+      const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'cynicism-qr.png'; a.click();
+    };
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(lastSvg)));
+  });
+
+  activate(location.hash.slice(1) || 'serial');
+})();
+</script>
+</body>
+</html>
